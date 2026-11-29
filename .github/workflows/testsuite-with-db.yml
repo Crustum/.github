@@ -33,6 +33,26 @@ on:
         required: false
         default: 'cakephp'
         type: string
+      mysql-version:
+        description: 'MySQL version (service image tag and Windows setup)'
+        required: false
+        default: '8.4'
+        type: string
+      postgres-version:
+        description: 'Postgres version (service image tag and Windows setup)'
+        required: false
+        default: '15'
+        type: string
+      db-user:
+        description: 'MySQL user for the Windows leg (passwordless, created by setup-mysql)'
+        required: false
+        default: ''
+        type: string
+      with-windows:
+        description: 'Add a windows-latest mysql leg via native MySQL (no services, redis or search on Windows)'
+        required: false
+        default: false
+        type: boolean
       with-redis:
         description: 'Start redis:7 and export REDIS_HOST/PORT'
         required: false
@@ -48,6 +68,16 @@ on:
         required: false
         default: false
         type: boolean
+      meilisearch-master-key:
+        description: 'Master key for the meilisearch service'
+        required: false
+        default: 'masterKey'
+        type: string
+      typesense-api-key:
+        description: 'API key for the Typesense service'
+        required: false
+        default: 'masterKey'
+        type: string
       extensions-extra:
         description: 'Extra PHP extensions, comma separated'
         required: false
@@ -57,6 +87,21 @@ on:
         description: 'Test command (phpunit or pest, without coverage flags)'
         required: false
         default: 'vendor/bin/phpunit --configuration=phpunit.xml.dist'
+        type: string
+      quote-identifiers:
+        description: 'JSON array of CakePHP identifier-quoting modes'
+        required: false
+        default: '["true"]'
+        type: string
+      env-vars:
+        description: 'Extra KEY=VALUE lines exported in every test step'
+        required: false
+        default: ''
+        type: string
+      lowest-env-vars:
+        description: 'Extra KEY=VALUE lines exported only in the lowest leg'
+        required: false
+        default: ''
         type: string
       coverage-php:
         description: 'PHP version of the coverage leg'
@@ -91,13 +136,14 @@ jobs:
       matrix:
         php-version: ${{ fromJSON(inputs.php-versions) }}
         db-type: ${{ fromJSON(inputs.db-types) }}
+        quote-identifiers: ${{ fromJSON(inputs.quote-identifiers) }}
         dependencies: ${{ fromJSON(inputs.dependencies) }}
         os: ${{ fromJSON(inputs.os) }}
         unstable: [false]
 
     services:
       mysql:
-        image: mysql:8.4
+        image: mysql:${{ inputs.mysql-version }}
         ports:
           - 3306:3306
         env:
@@ -105,7 +151,7 @@ jobs:
           MYSQL_DATABASE: ${{ inputs.db-name }}
         options: --health-cmd="mysqladmin ping -h localhost" --health-interval=10s --health-timeout=5s --health-retries=5
       postgres:
-        image: postgres:15
+        image: postgres:${{ inputs.postgres-version }}
         ports:
           - 5432:5432
         env:
@@ -132,14 +178,14 @@ jobs:
       - name: Start meilisearch
         if: inputs.with-meilisearch
         shell: bash
-        run: docker run -d --name meilisearch -p 7700:7700 getmeili/meilisearch:latest
+        run: docker run -d --name meilisearch -p 7700:7700 -e MEILI_MASTER_KEY=${{ inputs.meilisearch-master-key }} -e MEILI_NO_ANALYTICS=true getmeili/meilisearch:latest
 
       - name: Start typesense
         if: inputs.with-typesense
         shell: bash
         run: |
           docker run -d --name typesense -p 8108:8108 \
-            -e TYPESENSE_API_KEY=xyz -e TYPESENSE_DATA_DIR=/data \
+            -e TYPESENSE_API_KEY=${{ inputs.typesense-api-key }} -e TYPESENSE_DATA_DIR=/data \
             typesense/typesense:30.1
 
       - name: Setup PHP
@@ -162,20 +208,35 @@ jobs:
           if [[ "${{ matrix.db-type }}" == 'sqlite' ]]; then
             export DB_URL='sqlite:///:memory:'
             export db_dsn='sqlite:///:memory:'
+            if [[ '${{ inputs.quote-identifiers }}' != '["true"]' ]]; then
+              export db_dsn="sqlite:///:memory:?quoteIdentifiers=${{ matrix.quote-identifiers }}"
+            fi
           fi
           if [[ "${{ matrix.db-type }}" == 'mysql' ]]; then
             export DB_URL='mysql://root:root@127.0.0.1/${{ inputs.db-name }}'
-            export db_dsn='mysql://root:root@127.0.0.1:3306/${{ inputs.db-name }}?encoding=utf8mb4&timezone=UTC&cacheMetadata=true&quoteIdentifiers=true&persistent=false'
+            export db_dsn='mysql://root:root@127.0.0.1:3306/${{ inputs.db-name }}?encoding=utf8mb4&timezone=UTC&cacheMetadata=true&quoteIdentifiers=${{ matrix.quote-identifiers }}&persistent=false'
           fi
           if [[ "${{ matrix.db-type }}" == 'pgsql' ]]; then
             export DB_URL='postgres://postgres:postgres@127.0.0.1/postgres'
-            export db_dsn='postgres://postgres:postgres@127.0.0.1:5432/postgres?encoding=utf8&timezone=UTC&cacheMetadata=true&quoteIdentifiers=true&persistent=false'
+            export db_dsn='postgres://postgres:postgres@127.0.0.1:5432/postgres?encoding=utf8&timezone=UTC&cacheMetadata=true&quoteIdentifiers=${{ matrix.quote-identifiers }}&persistent=false'
           fi
           if [[ "${{ inputs.with-redis }}" == 'true' ]]; then
             export REDIS_HOST='127.0.0.1'
             export REDIS_PORT='6379'
           fi
-          if [[ "${{ matrix.php-version }}" == '${{ inputs.coverage-php }}' && "${{ matrix.db-type }}" == '${{ inputs.coverage-db }}' && "${{ matrix.dependencies }}" == 'highest' ]]; then
+          if [[ "${{ inputs.with-meilisearch }}" == 'true' ]]; then
+            export MEILISEARCH_HOST='http://127.0.0.1:7700'
+            export MEILISEARCH_KEY='${{ inputs.meilisearch-master-key }}'
+          fi
+          if [[ "${{ inputs.with-typesense }}" == 'true' ]]; then
+            export TYPESENSE_API_KEY='${{ inputs.typesense-api-key }}'
+          fi
+          if [[ -n '${{ inputs.env-vars }}' ]]; then
+            while IFS= read -r env_line; do
+              [[ -n "$env_line" ]] && export "$env_line"
+            done <<< '${{ inputs.env-vars }}'
+          fi
+          if [[ "${{ matrix.php-version }}" == '${{ inputs.coverage-php }}' && "${{ matrix.db-type }}" == '${{ inputs.coverage-db }}' && "${{ matrix.quote-identifiers }}" == '${{ fromJSON(inputs.quote-identifiers)[0] }}' && "${{ matrix.dependencies }}" == 'highest' ]]; then
             export CODECOVERAGE=1
             ${{ inputs.test-cmd }} --coverage-clover=coverage.xml
           else
@@ -183,7 +244,7 @@ jobs:
           fi
 
       - name: Code Coverage Report
-        if: ${{ success() && inputs.with-coverage && matrix.php-version == inputs.coverage-php && matrix.db-type == inputs.coverage-db && matrix.dependencies == 'highest' }}
+        if: ${{ success() && inputs.with-coverage && matrix.php-version == inputs.coverage-php && matrix.db-type == inputs.coverage-db && matrix.quote-identifiers == fromJSON(inputs.quote-identifiers)[0] && matrix.dependencies == 'highest' }}
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -195,7 +256,7 @@ jobs:
 
     services:
       mysql:
-        image: mysql:8.4
+        image: mysql:${{ inputs.mysql-version }}
         ports:
           - 3306:3306
         env:
@@ -203,7 +264,7 @@ jobs:
           MYSQL_DATABASE: ${{ inputs.db-name }}
         options: --health-cmd="mysqladmin ping -h localhost" --health-interval=10s --health-timeout=5s --health-retries=5
       postgres:
-        image: postgres:15
+        image: postgres:${{ inputs.postgres-version }}
         ports:
           - 5432:5432
         env:
@@ -230,14 +291,14 @@ jobs:
       - name: Start meilisearch
         if: inputs.with-meilisearch
         shell: bash
-        run: docker run -d --name meilisearch -p 7700:7700 getmeili/meilisearch:latest
+        run: docker run -d --name meilisearch -p 7700:7700 -e MEILI_MASTER_KEY=${{ inputs.meilisearch-master-key }} -e MEILI_NO_ANALYTICS=true getmeili/meilisearch:latest
 
       - name: Start typesense
         if: inputs.with-typesense
         shell: bash
         run: |
           docker run -d --name typesense -p 8108:8108 \
-            -e TYPESENSE_API_KEY=xyz -e TYPESENSE_DATA_DIR=/data \
+            -e TYPESENSE_API_KEY=${{ inputs.typesense-api-key }} -e TYPESENSE_DATA_DIR=/data \
             typesense/typesense:30.1
 
       - name: Setup PHP
@@ -260,17 +321,104 @@ jobs:
           if [[ '${{ fromJSON(inputs.db-types)[0] }}' == 'sqlite' ]]; then
             export DB_URL='sqlite:///:memory:'
             export db_dsn='sqlite:///:memory:'
+            if [[ '${{ inputs.quote-identifiers }}' != '["true"]' ]]; then
+              export db_dsn="sqlite:///:memory:?quoteIdentifiers=${{ fromJSON(inputs.quote-identifiers)[0] }}"
+            fi
           fi
           if [[ '${{ fromJSON(inputs.db-types)[0] }}' == 'mysql' ]]; then
             export DB_URL='mysql://root:root@127.0.0.1/${{ inputs.db-name }}'
-            export db_dsn='mysql://root:root@127.0.0.1:3306/${{ inputs.db-name }}?encoding=utf8mb4&timezone=UTC&cacheMetadata=true&quoteIdentifiers=true&persistent=false'
+            export db_dsn='mysql://root:root@127.0.0.1:3306/${{ inputs.db-name }}?encoding=utf8mb4&timezone=UTC&cacheMetadata=true&quoteIdentifiers=${{ fromJSON(inputs.quote-identifiers)[0] }}&persistent=false'
           fi
           if [[ '${{ fromJSON(inputs.db-types)[0] }}' == 'pgsql' ]]; then
             export DB_URL='postgres://postgres:postgres@127.0.0.1/postgres'
-            export db_dsn='postgres://postgres:postgres@127.0.0.1:5432/postgres?encoding=utf8&timezone=UTC&cacheMetadata=true&quoteIdentifiers=true&persistent=false'
+            export db_dsn='postgres://postgres:postgres@127.0.0.1:5432/postgres?encoding=utf8&timezone=UTC&cacheMetadata=true&quoteIdentifiers=${{ fromJSON(inputs.quote-identifiers)[0] }}&persistent=false'
           fi
           if [[ "${{ inputs.with-redis }}" == 'true' ]]; then
             export REDIS_HOST='127.0.0.1'
             export REDIS_PORT='6379'
+          fi
+          if [[ "${{ inputs.with-meilisearch }}" == 'true' ]]; then
+            export MEILISEARCH_HOST='http://127.0.0.1:7700'
+            export MEILISEARCH_KEY='${{ inputs.meilisearch-master-key }}'
+          fi
+          if [[ "${{ inputs.with-typesense }}" == 'true' ]]; then
+            export TYPESENSE_API_KEY='${{ inputs.typesense-api-key }}'
+          fi
+          if [[ -n '${{ inputs.env-vars }}' ]]; then
+            while IFS= read -r env_line; do
+              [[ -n "$env_line" ]] && export "$env_line"
+            done <<< '${{ inputs.env-vars }}'
+          fi
+          if [[ -n '${{ inputs.lowest-env-vars }}' ]]; then
+            while IFS= read -r env_line; do
+              [[ -n "$env_line" ]] && export "$env_line"
+            done <<< '${{ inputs.lowest-env-vars }}'
+          fi
+          ${{ inputs.test-cmd }}
+
+  testsuite-windows:
+    name: Testsuite (Windows)
+    if: ${{ inputs.with-windows && (inputs.db-user != '' || !contains(inputs.db-types, 'mysql')) }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: ${{ fromJSON(inputs.php-versions) }}
+        db-type: ${{ fromJSON(inputs.db-types) }}
+        dependencies: [highest]
+        unstable: [false]
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup MySQL
+        if: matrix.db-type == 'mysql'
+        uses: ankane/setup-mysql@v1
+        with:
+          mysql-version: ${{ inputs.mysql-version }}
+          database: ${{ inputs.db-name }}
+          user: ${{ inputs.db-user }}
+
+      - name: Setup Postgres
+        if: matrix.db-type == 'pgsql'
+        uses: ankane/setup-postgres@v1
+        with:
+          postgres-version: ${{ inputs.postgres-version }}
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          extensions: mbstring, intl, pdo_${{ matrix.db-type }}${{ inputs.extensions-extra != '' && ', ' || '' }}${{ inputs.extensions-extra }}
+          ini-values: zend.assertions=1
+          coverage: none
+
+      - name: Composer install
+        uses: ramsey/composer-install@v3
+        with:
+          dependency-versions: ${{ matrix.dependencies }}
+          composer-options: ${{ inputs.composer-options }}
+
+      - name: Run tests
+        shell: bash
+        run: |
+          if [[ "${{ matrix.db-type }}" == 'sqlite' ]]; then
+            export DB_URL='sqlite:///:memory:'
+            export db_dsn='sqlite:///:memory:'
+          fi
+          if [[ "${{ matrix.db-type }}" == 'mysql' ]]; then
+            export DB_URL='mysql://${{ inputs.db-user }}@127.0.0.1/${{ inputs.db-name }}'
+            export db_dsn='mysql://${{ inputs.db-user }}@127.0.0.1:3306/${{ inputs.db-name }}?encoding=utf8mb4&timezone=UTC&cacheMetadata=true&quoteIdentifiers=${{ fromJSON(inputs.quote-identifiers)[0] }}&persistent=false'
+          fi
+          if [[ "${{ matrix.db-type }}" == 'pgsql' ]]; then
+            export DB_URL='postgres://postgres@127.0.0.1/postgres'
+            export db_dsn='postgres://postgres@127.0.0.1:5432/postgres?encoding=utf8&timezone=UTC&cacheMetadata=true&quoteIdentifiers=${{ fromJSON(inputs.quote-identifiers)[0] }}&persistent=false'
+          fi
+          if [[ -n '${{ inputs.env-vars }}' ]]; then
+            while IFS= read -r env_line; do
+              [[ -n "$env_line" ]] && export "$env_line"
+            done <<< '${{ inputs.env-vars }}'
           fi
           ${{ inputs.test-cmd }}

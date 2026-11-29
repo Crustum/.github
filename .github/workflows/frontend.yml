@@ -18,6 +18,16 @@ on:
         required: false
         default: false
         type: boolean
+      run-lint:
+        description: 'Run npm run lint after tests'
+        required: false
+        default: false
+        type: boolean
+      test-cmd:
+        description: 'Test command (vitest projects use the default with --run)'
+        required: false
+        default: 'npm test -- --run'
+        type: string
 
 permissions:
   contents: read
@@ -44,7 +54,12 @@ jobs:
 
       - name: Run tests
         working-directory: ${{ inputs.working-directory }}
-        run: npm test -- --run
+        run: ${{ inputs.test-cmd }}
+
+      - name: Lint
+        if: inputs.run-lint
+        working-directory: ${{ inputs.working-directory }}
+        run: npm run lint
 
       - name: Build
         if: inputs.run-build
