@@ -22,17 +22,20 @@ The catalog keeps expanding. All plugins are documented under [crustum.github.io
 
 ### Data, Search & Validation
 
-- [**Explorator**](https://github.com/Crustum/explorator) (*explorator* — explorer) — Driver-based full-text search for Tables and Entities (database, Algolia, Meilisearch, Typesense)
+- [**Explorator**](https://github.com/Crustum/explorator) (*explorator* — explorer) — Driver-based full-text, semantic, vector and embeddings search (database, Algolia, Meilisearch, Typesense)
 
 ### Developer Experience & Core
 
 - [**AttributeResolver**](https://github.com/Crustum/cakephp-attribute-resolver) — PHP attribute discovery and resolution with caching and DI integration for CakePHP 5.x
-- [**DevConsole**](https://github.com/Crustum/cakephp-dev-console) — Single-terminal local dev runner (server + Vite, queue workers, log TUI)
+- [**DevConsole**](https://github.com/Crustum/cakephp-dev-console) — Local dev runner + log watcher (processes, log tail + TUI)
 - [**Inspector**](https://github.com/Crustum/inspector) (*inspector* — examiner) — Package and stack detection for CakePHP projects
+- [**Investigator**](https://github.com/Crustum/investigator) — Static analysis metadata (classes, methods, types, Table schemas, Entity shapes)
 - [**JsonSchema**](https://github.com/Crustum/json-schema) — Fluent JSON Schema builder for PHP
 - [**Prompts**](https://github.com/Crustum/prompts) — Interactive CLI prompts for CakePHP Console
 - [**PluginManifest**](https://github.com/crustum/PluginManifest) — Publish and install plugin assets the same way every time
+- [**Scrutator**](https://github.com/Crustum/scrutator) — Codebase introspection (routes, entities, enums, broadcasts, forms, env, Inertia data)
 - [**StructarmedCakephp**](https://github.com/Crustum/structarmed-cakephp) — StructArmed preset for CakePHP conventions (layer isolation, naming, safety rules)
+- [**Viator**](https://github.com/Crustum/viator) — Type-safe TypeScript generated from routes, entities, forms, enums, broadcasts
 
 ### Monitoring, Debugging & Performance
 
@@ -65,11 +68,13 @@ The catalog keeps expanding. All plugins are documented under [crustum.github.io
 ### Real-time & Broadcasting
 
 - [**BlazeCast**](https://github.com/crustum/blazecast) — Self-hosted WebSocket server (Pusher protocol)
-- [**Broadcasting**](https://github.com/Crustum/Broadcasting) — Real-time event broadcasting with multiple drivers
+- [**Broadcasting**](https://github.com/Crustum/Broadcasting) — Real-time event broadcasting (Pusher, Redis, Mercure SSE drivers)
 - [**MercureBroadcasting**](https://github.com/crustum/mercure-broadcasting) — Mercure SSE broadcaster driver for Broadcasting
 
 ### Web, HTTP & Auth
 
+- [**InertiaCakephp**](https://github.com/Crustum/inertia-cakephp) — Inertia.js server-side adapter (pages, shared/partial props, Precognition validation, SSR)
+- [**InertiaUI**](https://github.com/Crustum/inertia-ui) — Inertia bake-and-scaffold companion (controllers, Vue/React pages, frontend runtime)
 - [**Meta**](https://github.com/Crustum/Meta) — Fluent document-head management (title, meta, Open Graph, canonical, robots, structured data)
 - [**Saloon**](https://github.com/Crustum/saloon) — Saloon v4 HTTP client integration for CakePHP 5
 - [**Tessera**](https://github.com/Crustum/tessera) (*tessera* — token / mosaic tile) — OAuth2 server for CakePHP
