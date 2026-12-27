@@ -11,13 +11,14 @@ The catalog keeps expanding. All plugins are documented under [crustum.github.io
 ### AI, Agents & LLM
 
 - [**Ai**](https://github.com/Crustum/cakephp-ai) — Unified API for AI providers (OpenAI, Anthropic, Gemini, Azure, Bedrock, Groq, xAI, DeepSeek, Mistral, Ollama, OpenRouter) with agents, tools, sub-agents, structured output, images, audio, embeddings, streaming and queued runs
+- [**AiDialog**](https://github.com/Crustum/cakephp-ai-dialog) — Multi-platform chat bots, with optional AI agents (Slack, Telegram, GitHub, GitLab, Teams, RocketChat, web and terminal drivers, agent tools and tool approvals)
 - [**AiInteraction**](https://github.com/Crustum/ai-interaction) — UI-agnostic interaction contracts for AI agents (slash commands, turns, sessions, history, preferences)
 - [**AiNexus**](https://github.com/Crustum/ai-nexus) — Browser dev dashboard for agents (playground with streaming, tool inspection, history)
+- [**AiObservability**](https://github.com/Crustum/ai-observability) — AI observability for crustum/cakephp-ai agents (traces, spans, token usage and estimated costs in a dashboard)
 - [**AiTui**](https://github.com/Crustum/ai-tui) — Terminal chat screen for agents (streaming answers, slash commands, history)
 - [**Essentia**](https://github.com/crustum/essentia) (*essentia* — essence) — Agent-optimized compact output for PHPUnit, PHPStan, and related tools
 - [**Ignis**](https://github.com/Crustum/ignis) (*ignis* — fire) — AI guidelines, agent skills, and CakePHP development tooling
 - [**Mcp**](https://github.com/Crustum/mcp) — Model Context Protocol servers and tools for CakePHP
-- [**OpenRouter**](https://github.com/Crustum/cakephp-open-router) — Typed LLM access via OpenRouter
 - [**Panifex**](https://github.com/Crustum/panifex) — Autonomous coding-agent backend (reads codebase, edits files, runs tests, reviews PRs)
 
 ### Data, Search & Validation
@@ -55,8 +56,9 @@ The catalog keeps expanding. All plugins are documented under [crustum.github.io
 - [**SlackNotification**](https://github.com/Crustum/SlackNotification) — Slack channel for Notification
 - [**TelegramNotification**](https://github.com/Crustum/TelegramNotification) — Telegram channel for Notification
 
-### ORM
+### ORM & ODM
 - [**JsonField**](https://github.com/Crustum/cakephp-json-field) — JSON column as nested-entity store with per-path types, SQL filtering, and atomic updates (PostgreSQL, MySQL, SQLite)
+- [**Mongo**](https://github.com/Crustum/cakephp-mongo-odm) — MongoDB ODM with ORM parity (collections as tables, documents as entities, associations, aggregation pipelines, migrations, SQL–Mongo bridge)
 
 ### Queues, Scheduling & Workflows
 
